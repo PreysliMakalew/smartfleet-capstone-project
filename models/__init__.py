@@ -1,5 +1,5 @@
-"""Paket models untuk entitas dan layanan SmartFleet."""
 
 from models.base import Vehicle
+from models.domain import ElectricVehicle, FuelVehicle
 
-__all__ = ["Vehicle"]
+__all__ = ["Vehicle", "FuelVehicle", "ElectricVehicle"]
