@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 import re
+from typing import Any
 
 
 class Vehicle(ABC):
@@ -71,6 +72,11 @@ class Vehicle(ABC):
 
         Wajib di-override oleh setiap kelas anak konkret.
         """
+        pass
+
+    @abstractmethod
+    def to_dict(self) -> dict[str, Any]:
+        """Mengonversi atribut kendaraan menjadi dictionary untuk serialisasi JSON."""
         pass
 
     def get_basic_info(self) -> str:

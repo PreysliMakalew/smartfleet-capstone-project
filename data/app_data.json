@@ -1,6 +1,61 @@
 {
-    "vehicles": [],
-    "customers": [],
-    "drivers": [],
-    "bookings": []
+    "vehicles": [
+        {
+            "vehicle_type": "FuelVehicle",
+            "vehicle_id": "V01",
+            "brand": "Toyota",
+            "model": "Innova Zenix",
+            "license_plate": "DB 1234 AA",
+            "daily_rate": 550000,
+            "mileage": 12500.0,
+            "is_available": true,
+            "engine": {
+                "fuel_type": "Pertamax",
+                "engine_cc": 2000,
+                "fuel_efficiency_kml": 14.5
+            }
+        },
+        {
+            "vehicle_type": "ElectricVehicle",
+            "vehicle_id": "V02",
+            "brand": "Hyundai",
+            "model": "Ioniq 6",
+            "license_plate": "DB 5678 EV",
+            "daily_rate": 2000000.0,
+            "mileage": 3200.0,
+            "is_available": true,
+            "battery": {
+                "capacity_kwh": 100.0,
+                "range_km": 600,
+                "charging_time_hrs": 4.5
+            }
+        }
+    ],
+    "customers": [
+        {
+            "customer_id": "C01",
+            "name": "Preysli Makalew",
+            "phone": "081234567890",
+            "deposit_balance": 3500000.0
+        }
+    ],
+    "drivers": [
+        {
+            "driver_id": "D01",
+            "name": "Budi Santoso",
+            "license_number": "SIM-A-202601",
+            "is_available": true
+        }
+    ],
+    "bookings": [
+        {
+            "booking_id": "B01",
+            "customer_id": "C01",
+            "driver_id": "D01",
+            "vehicle_id": "V02",
+            "days": 2,
+            "is_active": true,
+            "total_fee": 3600000.0
+        }
+    ]
 }

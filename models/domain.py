@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from models.base import Vehicle
 
 
@@ -25,6 +27,14 @@ class EngineSpec:
             f"Efisiensi {self.fuel_efficiency_kml:.1f} km/liter"
         )
 
+    def to_dict(self) -> dict[str, Any]:
+        """Mengonversi spesifikasi mesin menjadi dictionary."""
+        return {
+            "fuel_type": self.fuel_type,
+            "engine_cc": self.engine_cc,
+            "fuel_efficiency_kml": self.fuel_efficiency_kml,
+        }
+
 
 class BatteryPack:
     """Komponen paket baterai internal untuk ElectricVehicle (Composition)."""
@@ -46,6 +56,14 @@ class BatteryPack:
             f"Jarak Tempuh {self.range_km} km | "
             f"Pengisian {self.charging_time_hrs:.1f} jam"
         )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Mengonversi spesifikasi baterai menjadi dictionary."""
+        return {
+            "capacity_kwh": self.capacity_kwh,
+            "range_km": self.range_km,
+            "charging_time_hrs": self.charging_time_hrs,
+        }
 
 
 class FuelVehicle(Vehicle):
@@ -115,6 +133,37 @@ class FuelVehicle(Vehicle):
         return (
             f"{self.engine.fuel_efficiency_kml:.1f} km/liter "
             f"({self.engine.fuel_type}, {self.engine.engine_cc} cc)"
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialisasi objek FuelVehicle ke dictionary."""
+        return {
+            "vehicle_type": "FuelVehicle",
+            "vehicle_id": self.vehicle_id,
+            "brand": self.brand,
+            "model": self.model,
+            "license_plate": self.license_plate,
+            "daily_rate": self.daily_rate,
+            "mileage": self.mileage,
+            "is_available": self.is_available,
+            "engine": self.engine.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> FuelVehicle:
+        """Deserialisasi dictionary JSON menjadi objek FuelVehicle."""
+        engine_data = data["engine"]
+        return cls(
+            vehicle_id=data["vehicle_id"],
+            brand=data["brand"],
+            model=data["model"],
+            license_plate=data["license_plate"],
+            daily_rate=float(data["daily_rate"]),
+            fuel_type=engine_data["fuel_type"],
+            engine_cc=int(engine_data["engine_cc"]),
+            fuel_efficiency_kml=float(engine_data["fuel_efficiency_kml"]),
+            mileage=float(data.get("mileage", 0.0)),
+            is_available=bool(data.get("is_available", True)),
         )
 
 
@@ -189,6 +238,37 @@ class ElectricVehicle(Vehicle):
         )
         return f"{km_per_kwh:.2f} km/kWh ({self.battery.get_spec_summary()})"
 
+    def to_dict(self) -> dict[str, Any]:
+        """Serialisasi objek ElectricVehicle ke dictionary."""
+        return {
+            "vehicle_type": "ElectricVehicle",
+            "vehicle_id": self.vehicle_id,
+            "brand": self.brand,
+            "model": self.model,
+            "license_plate": self.license_plate,
+            "daily_rate": self.daily_rate,
+            "mileage": self.mileage,
+            "is_available": self.is_available,
+            "battery": self.battery.to_dict(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ElectricVehicle:
+        """Deserialisasi dictionary JSON menjadi objek ElectricVehicle."""
+        battery_data = data["battery"]
+        return cls(
+            vehicle_id=data["vehicle_id"],
+            brand=data["brand"],
+            model=data["model"],
+            license_plate=data["license_plate"],
+            daily_rate=float(data["daily_rate"]),
+            battery_capacity_kwh=float(battery_data["capacity_kwh"]),
+            range_km=int(battery_data["range_km"]),
+            charging_time_hrs=float(battery_data["charging_time_hrs"]),
+            mileage=float(data.get("mileage", 0.0)),
+            is_available=bool(data.get("is_available", True)),
+        )
+
 
 class Customer:
     """Representasi pelanggan penyewa kendaraan (entitas independen)."""
@@ -224,6 +304,25 @@ class Customer:
             raise ValueError("Nominal penambahan deposit harus lebih dari 0.")
         self.__deposit_balance += float(amount)
 
+    def to_dict(self) -> dict[str, Any]:
+        """Serialisasi objek Customer ke dictionary."""
+        return {
+            "customer_id": self.customer_id,
+            "name": self.name,
+            "phone": self.phone,
+            "deposit_balance": self.deposit_balance,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Customer:
+        """Deserialisasi dictionary JSON menjadi objek Customer."""
+        return cls(
+            customer_id=data["customer_id"],
+            name=data["name"],
+            phone=data["phone"],
+            deposit_balance=float(data.get("deposit_balance", 0.0)),
+        )
+
     def __str__(self) -> str:
         return (
             f"[{self.customer_id}] {self.name} ({self.phone}) | "
@@ -250,6 +349,25 @@ class Driver:
         """Mengubah status ketersediaan sopir."""
         self.is_available = not self.is_available
 
+    def to_dict(self) -> dict[str, Any]:
+        """Serialisasi objek Driver ke dictionary."""
+        return {
+            "driver_id": self.driver_id,
+            "name": self.name,
+            "license_number": self.license_number,
+            "is_available": self.is_available,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Driver:
+        """Deserialisasi dictionary JSON menjadi objek Driver."""
+        return cls(
+            driver_id=data["driver_id"],
+            name=data["name"],
+            license_number=data["license_number"],
+            is_available=bool(data.get("is_available", True)),
+        )
+
     def __str__(self) -> str:
         status = "Tersedia" if self.is_available else "Sedang Bertugas"
         return (
@@ -268,6 +386,7 @@ class RentalBooking:
         driver: Driver,
         vehicle: Vehicle,
         days: int,
+        is_active: bool = True,
     ) -> None:
         # Relasi Aggregation: menerima referensi objek yang dibuat di luar kelas
         self.booking_id: str = booking_id
@@ -275,16 +394,51 @@ class RentalBooking:
         self.driver: Driver = driver
         self.vehicle: Vehicle = vehicle
         self.days: int = days
+        self.is_active: bool = is_active
         self.total_fee: float = self.calculate_total()
 
     def calculate_total(self) -> float:
         """Menghitung total biaya sewa melalui metode polimorfik Vehicle."""
         return self.vehicle.calculate_rental_fee(self.days)
 
+    def to_dict(self) -> dict[str, Any]:
+        """Serialisasi objek RentalBooking ke dictionary berbasis ID referensi."""
+        return {
+            "booking_id": self.booking_id,
+            "customer_id": self.customer.customer_id,
+            "driver_id": self.driver.driver_id,
+            "vehicle_id": self.vehicle.vehicle_id,
+            "days": self.days,
+            "is_active": self.is_active,
+            "total_fee": self.total_fee,
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        customers_map: dict[str, Customer],
+        drivers_map: dict[str, Driver],
+        vehicles_map: dict[str, Vehicle],
+    ) -> RentalBooking:
+        """Deserialisasi dictionary JSON menjadi objek RentalBooking dengan referensi utuh."""
+        customer = customers_map[data["customer_id"]]
+        driver = drivers_map[data["driver_id"]]
+        vehicle = vehicles_map[data["vehicle_id"]]
+        return cls(
+            booking_id=data["booking_id"],
+            customer=customer,
+            driver=driver,
+            vehicle=vehicle,
+            days=int(data["days"]),
+            is_active=bool(data.get("is_active", True)),
+        )
+
     def get_booking_summary(self) -> str:
         """Mengembalikan ringkasan lengkap data pemesanan."""
+        status = "Aktif" if self.is_active else "Selesai"
         return (
-            f"[{self.booking_id}] Penyewa: {self.customer.name} | "
+            f"[{self.booking_id}] ({status}) Penyewa: {self.customer.name} | "
             f"Sopir: {self.driver.name} | "
             f"Kendaraan: {self.vehicle.brand} {self.vehicle.model} "
             f"({self.vehicle.license_plate}) | "
