@@ -1,10 +1,53 @@
-"""Modul kelas domain konkret untuk sistem SmartFleet."""
+"""Modul kelas domain konkret, relasi Composition, dan Aggregation SmartFleet."""
 
 from models.base import Vehicle
 
 
+class EngineSpec:
+    """Komponen spesifikasi mesin internal untuk FuelVehicle (Composition)."""
+
+    def __init__(
+        self,
+        fuel_type: str,
+        engine_cc: int,
+        fuel_efficiency_kml: float,
+    ) -> None:
+        self.fuel_type: str = fuel_type
+        self.engine_cc: int = engine_cc
+        self.fuel_efficiency_kml: float = fuel_efficiency_kml
+
+    def get_spec_summary(self) -> str:
+        """Mengembalikan ringkasan spesifikasi mesin."""
+        return (
+            f"Mesin {self.engine_cc} cc ({self.fuel_type}) | "
+            f"Efisiensi {self.fuel_efficiency_kml:.1f} km/liter"
+        )
+
+
+class BatteryPack:
+    """Komponen paket baterai internal untuk ElectricVehicle (Composition)."""
+
+    def __init__(
+        self,
+        capacity_kwh: float,
+        range_km: int,
+        charging_time_hrs: float,
+    ) -> None:
+        self.capacity_kwh: float = capacity_kwh
+        self.range_km: int = range_km
+        self.charging_time_hrs: float = charging_time_hrs
+
+    def get_spec_summary(self) -> str:
+        """Mengembalikan ringkasan spesifikasi paket baterai."""
+        return (
+            f"Baterai {self.capacity_kwh:.1f} kWh | "
+            f"Jarak Tempuh {self.range_km} km | "
+            f"Pengisian {self.charging_time_hrs:.1f} jam"
+        )
+
+
 class FuelVehicle(Vehicle):
-    """Representasi kendaraan berbahan bakar konvensional (BBM)."""
+    """Representasi kendaraan BBM dengan relasi Composition ke EngineSpec."""
 
     EMISSION_FEE_PER_DAY: float = 25_000.0
 
@@ -16,6 +59,7 @@ class FuelVehicle(Vehicle):
         license_plate: str,
         daily_rate: float,
         fuel_type: str,
+        engine_cc: int,
         fuel_efficiency_kml: float,
         mileage: float = 0.0,
         is_available: bool = True,
@@ -29,8 +73,12 @@ class FuelVehicle(Vehicle):
             mileage=mileage,
             is_available=is_available,
         )
-        self.fuel_type: str = fuel_type
-        self.fuel_efficiency_kml: float = fuel_efficiency_kml
+        # Relasi Composition: EngineSpec dibuat langsung di dalam konstruktor
+        self.engine: EngineSpec = EngineSpec(
+            fuel_type=fuel_type,
+            engine_cc=engine_cc,
+            fuel_efficiency_kml=fuel_efficiency_kml,
+        )
 
     def calculate_rental_fee(self, days: int) -> float:
         """Menghitung biaya sewa kendaraan BBM ditambah biaya perawatan/emisi."""
@@ -39,12 +87,15 @@ class FuelVehicle(Vehicle):
         return base_fee + emission_surcharge
 
     def get_energy_efficiency(self) -> str:
-        """Mengembalikan efisiensi konsumsi bahan bakar dalam km/liter."""
-        return f"{self.fuel_efficiency_kml:.1f} km/liter ({self.fuel_type})"
+        """Mengembalikan efisiensi bahan bakar dari komponen EngineSpec."""
+        return (
+            f"{self.engine.fuel_efficiency_kml:.1f} km/liter "
+            f"({self.engine.fuel_type}, {self.engine.engine_cc} cc)"
+        )
 
 
 class ElectricVehicle(Vehicle):
-    """Representasi kendaraan listrik berbasis baterai (EV)."""
+    """Representasi kendaraan listrik dengan relasi Composition ke BatteryPack."""
 
     ECO_DISCOUNT_RATE: float = 0.10
 
@@ -57,6 +108,7 @@ class ElectricVehicle(Vehicle):
         daily_rate: float,
         battery_capacity_kwh: float,
         range_km: int,
+        charging_time_hrs: float,
         mileage: float = 0.0,
         is_available: bool = True,
     ) -> None:
@@ -69,8 +121,12 @@ class ElectricVehicle(Vehicle):
             mileage=mileage,
             is_available=is_available,
         )
-        self.battery_capacity_kwh: float = battery_capacity_kwh
-        self.range_km: int = range_km
+        # Relasi Composition: BatteryPack dibuat langsung di dalam konstruktor
+        self.battery: BatteryPack = BatteryPack(
+            capacity_kwh=battery_capacity_kwh,
+            range_km=range_km,
+            charging_time_hrs=charging_time_hrs,
+        )
 
     def calculate_rental_fee(self, days: int) -> float:
         """Menghitung biaya sewa kendaraan listrik dengan diskon ramah lingkungan 10%."""
@@ -79,13 +135,100 @@ class ElectricVehicle(Vehicle):
         return base_fee - discount
 
     def get_energy_efficiency(self) -> str:
-        """Mengembalikan efisiensi daya baterai dalam km/kWh."""
+        """Mengembalikan efisiensi daya baterai dari komponen BatteryPack."""
         km_per_kwh = (
-            self.range_km / self.battery_capacity_kwh
-            if self.battery_capacity_kwh > 0
+            self.battery.range_km / self.battery.capacity_kwh
+            if self.battery.capacity_kwh > 0
             else 0.0
         )
+        return f"{km_per_kwh:.2f} km/kWh ({self.battery.get_spec_summary()})"
+
+
+class Customer:
+    """Representasi pelanggan penyewa kendaraan (entitas independen)."""
+
+    def __init__(
+        self,
+        customer_id: str,
+        name: str,
+        phone: str,
+        deposit_balance: float = 0.0,
+    ) -> None:
+        self.customer_id: str = customer_id
+        self.name: str = name
+        self.phone: str = phone
+        self.deposit_balance: float = deposit_balance
+
+    def add_deposit(self, amount: float) -> None:
+        """Menambahkan saldo deposit pelanggan."""
+        self.deposit_balance += amount
+
+    def __str__(self) -> str:
         return (
-            f"{km_per_kwh:.2f} km/kWh "
-            f"(Baterai {self.battery_capacity_kwh:.1f} kWh, jarak {self.range_km} km)"
+            f"[{self.customer_id}] {self.name} ({self.phone}) | "
+            f"Deposit: Rp{self.deposit_balance:,.0f}"
         )
+
+
+class Driver:
+    """Representasi sopir armada (entitas independen)."""
+
+    def __init__(
+        self,
+        driver_id: str,
+        name: str,
+        license_number: str,
+        is_available: bool = True,
+    ) -> None:
+        self.driver_id: str = driver_id
+        self.name: str = name
+        self.license_number: str = license_number
+        self.is_available: bool = is_available
+
+    def toggle_availability(self) -> None:
+        """Mengubah status ketersediaan sopir."""
+        self.is_available = not self.is_available
+
+    def __str__(self) -> str:
+        status = "Tersedia" if self.is_available else "Sedang Bertugas"
+        return (
+            f"[{self.driver_id}] {self.name} (SIM: {self.license_number}) | "
+            f"{status}"
+        )
+
+
+class RentalBooking:
+    """Representasi transaksi pemesanan yang mengagregasikan Customer, Driver, dan Vehicle."""
+
+    def __init__(
+        self,
+        booking_id: str,
+        customer: Customer,
+        driver: Driver,
+        vehicle: Vehicle,
+        days: int,
+    ) -> None:
+        # Relasi Aggregation: menerima referensi objek yang dibuat di luar kelas
+        self.booking_id: str = booking_id
+        self.customer: Customer = customer
+        self.driver: Driver = driver
+        self.vehicle: Vehicle = vehicle
+        self.days: int = days
+        self.total_fee: float = self.calculate_total()
+
+    def calculate_total(self) -> float:
+        """Menghitung total biaya sewa melalui metode polimorfik Vehicle."""
+        return self.vehicle.calculate_rental_fee(self.days)
+
+    def get_booking_summary(self) -> str:
+        """Mengembalikan ringkasan lengkap data pemesanan."""
+        return (
+            f"[{self.booking_id}] Penyewa: {self.customer.name} | "
+            f"Sopir: {self.driver.name} | "
+            f"Kendaraan: {self.vehicle.brand} {self.vehicle.model} "
+            f"({self.vehicle.license_plate}) | "
+            f"{self.days} hari | Total: Rp{self.total_fee:,.0f}"
+        )
+
+    def __str__(self) -> str:
+        return self.get_booking_summary()
