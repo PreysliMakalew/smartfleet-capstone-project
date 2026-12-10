@@ -193,7 +193,6 @@ class SmartFleetApp:
             print(f"[BERHASIL] {msg}")
         finally:
             print("--- Sesi pengelolaan pengguna/sopir selesai ---")
-
     def run(self) -> None:
         """Menjalankan loop menu interaktif aplikasi SmartFleet."""
         while True:
@@ -207,7 +206,6 @@ class SmartFleetApp:
             print("5. Selesaikan Sewa (Pengembalian Armada)")
             print("6. Lihat Transaksi Aktif & Audit Log")
             print("0. Keluar")
-
             choice = input("Pilih menu (0-6): ").strip()
             if choice == "1":
                 print("\n--- Daftar Seluruh Armada ---")
@@ -243,8 +241,9 @@ class SmartFleetApp:
                 break
             else:
                 print("[PERINGATAN] Menu tidak tersedia, pilih angka 0 hingga 6.")
-
-
 if __name__ == "__main__":
     app = SmartFleetApp()
-    app.run()
+    try:
+        app.run()
+    except (KeyboardInterrupt, EOFError):
+        print("\nProgram dihentikan oleh pengguna. Sampai jumpa!")
