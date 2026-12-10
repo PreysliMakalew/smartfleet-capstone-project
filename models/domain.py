@@ -157,11 +157,26 @@ class Customer:
         self.customer_id: str = customer_id
         self.name: str = name
         self.phone: str = phone
-        self.deposit_balance: float = deposit_balance
+        self.__deposit_balance: float = 0.0
+        self.deposit_balance = deposit_balance  # Lewat setter agar tervalidasi
+
+    @property
+    def deposit_balance(self) -> float:
+        """Getter untuk membaca saldo deposit pelanggan."""
+        return self.__deposit_balance
+
+    @deposit_balance.setter
+    def deposit_balance(self, amount: float) -> None:
+        """Setter tervalidasi untuk saldo deposit; menolak nilai negatif."""
+        if amount < 0:
+            raise ValueError("Saldo deposit tidak boleh bernilai negatif.")
+        self.__deposit_balance = float(amount)
 
     def add_deposit(self, amount: float) -> None:
-        """Menambahkan saldo deposit pelanggan."""
-        self.deposit_balance += amount
+        """Menambahkan saldo deposit pelanggan dengan validasi nominal positif."""
+        if amount <= 0:
+            raise ValueError("Nominal penambahan deposit harus lebih dari 0.")
+        self.__deposit_balance += float(amount)
 
     def __str__(self) -> str:
         return (

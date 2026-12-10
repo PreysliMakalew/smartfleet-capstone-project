@@ -21,8 +21,26 @@ class Vehicle(ABC):
         self.model: str = model
         self.license_plate: str = license_plate
         self.daily_rate: float = daily_rate
-        self.mileage: float = mileage
+        self.__mileage: float = 0.0
+        self.mileage = mileage  # Lewat setter agar langsung tervalidasi
         self.is_available: bool = is_available
+
+    @property
+    def mileage(self) -> float:
+        """Getter untuk membaca jarak tempuh (odometer) kendaraan."""
+        return self.__mileage
+
+    @mileage.setter
+    def mileage(self, value: float) -> None:
+        """Setter tervalidasi untuk jarak tempuh; menolak nilai negatif atau mundur."""
+        if value < 0:
+            raise ValueError("Jarak tempuh (mileage) tidak boleh bernilai negatif.")
+        if value < self.__mileage:
+            raise ValueError(
+                f"Jarak tempuh baru ({value:,.1f} km) tidak boleh lebih kecil "
+                f"dari jarak tempuh saat ini ({self.__mileage:,.1f} km)."
+            )
+        self.__mileage = float(value)
 
     @abstractmethod
     def calculate_rental_fee(self, days: int) -> float:
@@ -45,7 +63,8 @@ class Vehicle(ABC):
         status = "Tersedia" if self.is_available else "Sedang Disewa"
         return (
             f"[{self.vehicle_id}] {self.brand} {self.model} "
-            f"({self.license_plate}) - Rp{self.daily_rate:,.0f}/hari | {status}"
+            f"({self.license_plate}) - Rp{self.daily_rate:,.0f}/hari | "
+            f"Odometer: {self.mileage:,.1f} km | {status}"
         )
 
     def __str__(self) -> str:
