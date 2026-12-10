@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from exceptions import (
     DriverUnavailableError,
     EntityNotFoundError,
@@ -26,7 +28,15 @@ class FleetRentalService:
         self.customers: list[Customer] = []
         self.drivers: list[Driver] = []
         self.bookings: list[RentalBooking] = []
+        self.transaction_logs: list[str] = []
         self.load_state()
+
+    def record_audit_log(self, status: str, action: str, detail: str) -> str:
+        """Mencatat jejak audit eksekusi transaksi beserta stempel waktu."""
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        entry = f"[{timestamp}] [{status}] {action}: {detail}"
+        self.transaction_logs.append(entry)
+        return entry
 
     def load_state(self) -> None:
         """Memuat seluruh data entitas dan transaksi dari penyimpanan JSON."""

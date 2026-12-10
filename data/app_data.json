@@ -1,28 +1,13 @@
 {
     "vehicles": [
         {
-            "vehicle_type": "FuelVehicle",
-            "vehicle_id": "V01",
-            "brand": "Toyota",
-            "model": "Innova Zenix",
-            "license_plate": "DB 1234 AA",
-            "daily_rate": 550000,
-            "mileage": 10000.0,
-            "is_available": true,
-            "engine": {
-                "fuel_type": "Pertamax",
-                "engine_cc": 2000,
-                "fuel_efficiency_kml": 14.5
-            }
-        },
-        {
             "vehicle_type": "ElectricVehicle",
-            "vehicle_id": "V02",
+            "vehicle_id": "V01",
             "brand": "Hyundai",
             "model": "Ioniq 6",
             "license_plate": "DB 5678 EV",
             "daily_rate": 2000000.0,
-            "mileage": 2685.5,
+            "mileage": 2640.5,
             "is_available": true,
             "battery": {
                 "capacity_kwh": 100.0,
@@ -36,7 +21,7 @@
             "customer_id": "C01",
             "name": "Preysli Makalew",
             "phone": "081234567890",
-            "deposit_balance": 1400000.0
+            "deposit_balance": 400000.0
         }
     ],
     "drivers": [
@@ -49,10 +34,10 @@
     ],
     "bookings": [
         {
-            "booking_id": "B01",
+            "booking_id": "B03",
             "customer_id": "C01",
             "driver_id": "D01",
-            "vehicle_id": "V02",
+            "vehicle_id": "V01",
             "days": 2,
             "is_active": false,
             "total_fee": 3600000.0

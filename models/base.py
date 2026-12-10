@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 import re
 from typing import Any
 
+from exceptions.custom_exceptions import InvalidLicensePlateError
+
 
 class Vehicle(ABC):
     """Kelas induk abstrak yang mendefinisikan kontrak untuk semua kendaraan."""
@@ -19,10 +21,7 @@ class Vehicle(ABC):
         is_available: bool = True,
     ) -> None:
         if not self.validate_license_plate(license_plate):
-            raise ValueError(
-                f"Format plat nomor tidak valid: '{license_plate}'. "
-                "Gunakan format standar Indonesia (contoh: 'DB 1234 AA')."
-            )
+            raise InvalidLicensePlateError(license_plate)
 
         self.vehicle_id: str = vehicle_id
         self.brand: str = brand
