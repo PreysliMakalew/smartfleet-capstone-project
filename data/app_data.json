@@ -7,8 +7,8 @@
             "model": "Ioniq 6",
             "license_plate": "DB 5678 EV",
             "daily_rate": 2000000.0,
-            "mileage": 0.0,
-            "is_available": false,
+            "mileage": 1125.0,
+            "is_available": true,
             "battery": {
                 "capacity_kwh": 100.0,
                 "range_km": 600,
@@ -21,7 +21,7 @@
             "customer_id": "C01",
             "name": "Preysli Makalew",
             "phone": "081234567890",
-            "deposit_balance": 3200000.0
+            "deposit_balance": 1400000.0
         }
     ],
     "drivers": [
@@ -29,7 +29,7 @@
             "driver_id": "D01",
             "name": "Budi Santoso",
             "license_number": "SIM-A-202601",
-            "is_available": false
+            "is_available": true
         }
     ],
     "bookings": [
@@ -38,9 +38,9 @@
             "customer_id": "C01",
             "driver_id": "D01",
             "vehicle_id": "V01",
-            "days": 1,
-            "is_active": true,
-            "total_fee": 1800000.0
+            "days": 2,
+            "is_active": false,
+            "total_fee": 3600000.0
         }
     ]
 }

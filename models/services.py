@@ -2,28 +2,37 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
-import math
+from typing import TypeVar
 
 from exceptions import (
     DataValidationError,
     DriverUnavailableError,
     EntityNotFoundError,
     InsufficientDepositError,
-    InvalidRentalDurationError,
     SmartFleetError,
     VehicleUnavailableError,
 )
 from models.base import Vehicle
 from models.domain import Customer, Driver, RentalBooking
+from models.validators import (
+    MAX_RENTAL_DAYS,
+    MAX_TRIP_DISTANCE_KM,
+    validate_non_empty_text,
+    validate_positive_number,
+    validate_rental_days,
+)
 from storage.persistence import StorageManager
+
+T = TypeVar("T")
 
 
 class FleetRentalService:
     """Kelas pemroses utama yang mengatur transaksi dan status antarobjek SmartFleet."""
 
-    MAX_RENTAL_DAYS: int = 30
-    MAX_TRIP_DISTANCE_KM: float = 20_000.0
+    MAX_RENTAL_DAYS: int = MAX_RENTAL_DAYS
+    MAX_TRIP_DISTANCE_KM: float = MAX_TRIP_DISTANCE_KM
 
     def __init__(self, storage: StorageManager | None = None) -> None:
         self.storage: StorageManager = storage or StorageManager()
@@ -59,40 +68,49 @@ class FleetRentalService:
             bookings=self.bookings,
         )
 
-    # --- Metode Pencarian Entitas ---
+    # --- Metode Pencarian Entitas Terpusat ---
+
+    @staticmethod
+    def _find_entity(
+        items: list[T],
+        key_getter: Callable[[T], str],
+        entity_id: str,
+        entity_label: str,
+    ) -> T:
+        """Mencari entitas berdasarkan ID atau memicu EntityNotFoundError."""
+        for item in items:
+            if key_getter(item) == entity_id:
+                return item
+        raise EntityNotFoundError(entity_label, entity_id)
 
     def get_vehicle(self, vehicle_id: str) -> Vehicle:
-        """Mencari objek kendaraan berdasarkan ID atau memicu EntityNotFoundError."""
-        for vehicle in self.vehicles:
-            if vehicle.vehicle_id == vehicle_id:
-                return vehicle
-        raise EntityNotFoundError("Kendaraan", vehicle_id)
+        """Mencari objek kendaraan berdasarkan ID."""
+        return self._find_entity(
+            self.vehicles, lambda v: v.vehicle_id, vehicle_id, "Kendaraan"
+        )
 
     def get_customer(self, customer_id: str) -> Customer:
-        """Mencari objek pelanggan berdasarkan ID atau memicu EntityNotFoundError."""
-        for customer in self.customers:
-            if customer.customer_id == customer_id:
-                return customer
-        raise EntityNotFoundError("Pelanggan", customer_id)
+        """Mencari objek pelanggan berdasarkan ID."""
+        return self._find_entity(
+            self.customers, lambda c: c.customer_id, customer_id, "Pelanggan"
+        )
 
     def get_driver(self, driver_id: str) -> Driver:
-        """Mencari objek sopir berdasarkan ID atau memicu EntityNotFoundError."""
-        for driver in self.drivers:
-            if driver.driver_id == driver_id:
-                return driver
-        raise EntityNotFoundError("Sopir", driver_id)
+        """Mencari objek sopir berdasarkan ID."""
+        return self._find_entity(
+            self.drivers, lambda d: d.driver_id, driver_id, "Sopir"
+        )
 
     def get_booking(self, booking_id: str) -> RentalBooking:
-        """Mencari objek transaksi pemesanan berdasarkan ID atau memicu EntityNotFoundError."""
-        for booking in self.bookings:
-            if booking.booking_id == booking_id:
-                return booking
-        raise EntityNotFoundError("Pemesanan", booking_id)
+        """Mencari objek transaksi pemesanan berdasarkan ID."""
+        return self._find_entity(
+            self.bookings, lambda b: b.booking_id, booking_id, "Pemesanan"
+        )
 
     # --- Metode Registrasi & Pengelolaan Master Data ---
 
     def register_vehicle(self, vehicle: Vehicle) -> Vehicle:
-        """Mendaftarkan unit kendaraan baru ke dalam armada dengan pengecekan duplikasi."""
+        """Mendaftarkan unit kendaraan baru dengan pengecekan duplikasi ID & plat."""
         if any(v.vehicle_id == vehicle.vehicle_id for v in self.vehicles):
             raise SmartFleetError(
                 f"Kendaraan dengan ID '{vehicle.vehicle_id}' sudah terdaftar."
@@ -117,7 +135,7 @@ class FleetRentalService:
         return customer
 
     def register_driver(self, driver: Driver) -> Driver:
-        """Mendaftarkan sopir baru ke dalam sistem dengan pengecekan keunikan SIM."""
+        """Mendaftarkan sopir baru dengan pengecekan duplikasi ID & nomor SIM."""
         if any(d.driver_id == driver.driver_id for d in self.drivers):
             raise SmartFleetError(
                 f"Sopir dengan ID '{driver.driver_id}' sudah terdaftar."
@@ -148,25 +166,15 @@ class FleetRentalService:
         vehicle_id: str,
         days: int,
     ) -> RentalBooking:
-        """Memproses penyewaan baru dan memperbarui status pelanggan, sopir, serta kendaraan."""
-        if not isinstance(booking_id, str) or not booking_id.strip():
-            raise DataValidationError("booking_id", "ID transaksi tidak boleh kosong.")
+        """Memproses penyewaan baru dan memperbarui status entitas terkait."""
+        clean_booking_id = validate_non_empty_text(booking_id, "booking_id").upper()
 
-        if any(b.booking_id == booking_id for b in self.bookings):
+        if any(b.booking_id == clean_booking_id for b in self.bookings):
             raise SmartFleetError(
-                f"Transaksi pemesanan dengan ID '{booking_id}' sudah ada."
+                f"Transaksi pemesanan dengan ID '{clean_booking_id}' sudah ada."
             )
 
-        if (
-            isinstance(days, bool)
-            or not isinstance(days, int)
-            or not (1 <= days <= self.MAX_RENTAL_DAYS)
-        ):
-            raise InvalidRentalDurationError(
-                int(days) if isinstance(days, int) and not isinstance(days, bool) else 0,
-                self.MAX_RENTAL_DAYS,
-            )
-
+        valid_days = validate_rental_days(days, self.MAX_RENTAL_DAYS)
         customer = self.get_customer(customer_id)
         driver = self.get_driver(driver_id)
         vehicle = self.get_vehicle(vehicle_id)
@@ -177,7 +185,7 @@ class FleetRentalService:
         if not driver.is_available:
             raise DriverUnavailableError(driver.driver_id, driver.name)
 
-        total_fee = vehicle.calculate_rental_fee(days)
+        total_fee = vehicle.calculate_rental_fee(valid_days)
         if customer.deposit_balance < total_fee:
             raise InsufficientDepositError(
                 customer_name=customer.name,
@@ -190,11 +198,11 @@ class FleetRentalService:
         driver.is_available = False
 
         booking = RentalBooking(
-            booking_id=booking_id,
+            booking_id=clean_booking_id,
             customer=customer,
             driver=driver,
             vehicle=vehicle,
-            days=days,
+            days=valid_days,
             is_active=True,
         )
         self.bookings.append(booking)
@@ -204,7 +212,8 @@ class FleetRentalService:
     def complete_booking(
         self, booking_id: str, trip_distance_km: float
     ) -> RentalBooking:
-        """Menyelesaikan transaksi sewa, memperbarui odometer, dan membebaskan armada."""
+        """Menyelesaikan transaksi sewa, 
+        memperbarui odometer, dan membebaskan armada."""
         booking = self.get_booking(booking_id)
 
         if not booking.is_active:
@@ -212,20 +221,13 @@ class FleetRentalService:
                 f"Transaksi [{booking_id}] sudah berstatus selesai sebelumnya."
             )
 
-        if (
-            isinstance(trip_distance_km, bool)
-            or not isinstance(trip_distance_km, (int, float))
-            or not math.isfinite(trip_distance_km)
-            or trip_distance_km <= 0
-            or trip_distance_km > self.MAX_TRIP_DISTANCE_KM
-        ):
-            raise DataValidationError(
-                "trip_distance_km",
-                f"Jarak tempuh perjalanan harus di antara 0.1 hingga "
-                f"{self.MAX_TRIP_DISTANCE_KM:,.0f} km.",
-            )
+        valid_distance = validate_positive_number(
+            trip_distance_km,
+            "trip_distance_km",
+            max_value=self.MAX_TRIP_DISTANCE_KM,
+        )
 
-        booking.vehicle.mileage += trip_distance_km
+        booking.vehicle.mileage += valid_distance
         booking.vehicle.is_available = True
         booking.driver.is_available = True
         booking.is_active = False

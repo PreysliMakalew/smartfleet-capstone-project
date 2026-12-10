@@ -2,39 +2,24 @@
 
 from __future__ import annotations
 
-import math
-import re
 from typing import Any
 
-from exceptions.custom_exceptions import DataValidationError, InvalidRentalDurationError
 from models.base import Vehicle
-
-
-def _validate_positive_number(value: float, field_name: str) -> float:
-    """Memastikan masukan numerik bernilai finite dan lebih besar dari 0."""
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        or value <= 0
-    ):
-        raise DataValidationError(
-            field_name, f"Nilai '{field_name}' harus lebih besar dari 0."
-        )
-    return float(value)
-
-
-def _validate_non_empty_text(value: str, field_name: str) -> str:
-    """Memastikan masukan teks tidak kosong atau hanya berisi spasi."""
-    if not isinstance(value, str) or not value.strip():
-        raise DataValidationError(
-            field_name, f"Kolom '{field_name}' tidak boleh kosong."
-        )
-    return value.strip()
+from models.validators import (
+    MAX_RENTAL_DAYS,
+    validate_driver_license,
+    validate_finite_number,
+    validate_non_empty_text,
+    validate_phone_number,
+    validate_positive_number,
+    validate_rental_days,
+)
 
 
 class EngineSpec:
     """Komponen spesifikasi mesin internal untuk FuelVehicle (Composition)."""
+
+    MAX_ENGINE_CC: float = 20_000.0
 
     def __init__(
         self,
@@ -42,14 +27,12 @@ class EngineSpec:
         engine_cc: int,
         fuel_efficiency_kml: float,
     ) -> None:
-        self.fuel_type: str = _validate_non_empty_text(fuel_type, "fuel_type")
-        validated_cc = _validate_positive_number(engine_cc, "engine_cc")
-        if validated_cc > 20_000:
-            raise DataValidationError(
-                "engine_cc", "Kapasitas mesin tidak wajar (maksimal 20.000 cc)."
-            )
+        self.fuel_type: str = validate_non_empty_text(fuel_type, "fuel_type")
+        validated_cc = validate_positive_number(
+            engine_cc, "engine_cc", max_value=self.MAX_ENGINE_CC
+        )
         self.engine_cc: int = int(validated_cc)
-        self.fuel_efficiency_kml: float = _validate_positive_number(
+        self.fuel_efficiency_kml: float = validate_positive_number(
             fuel_efficiency_kml, "fuel_efficiency_kml"
         )
 
@@ -78,12 +61,11 @@ class BatteryPack:
         range_km: int,
         charging_time_hrs: float,
     ) -> None:
-        self.capacity_kwh: float = _validate_positive_number(
+        self.capacity_kwh: float = validate_positive_number(
             capacity_kwh, "capacity_kwh"
         )
-        validated_range = _validate_positive_number(range_km, "range_km")
-        self.range_km: int = int(validated_range)
-        self.charging_time_hrs: float = _validate_positive_number(
+        self.range_km: int = int(validate_positive_number(range_km, "range_km"))
+        self.charging_time_hrs: float = validate_positive_number(
             charging_time_hrs, "charging_time_hrs"
         )
 
@@ -161,10 +143,9 @@ class FuelVehicle(Vehicle):
 
     def calculate_rental_fee(self, days: int) -> float:
         """Menghitung biaya sewa kendaraan BBM ditambah biaya perawatan/emisi."""
-        if isinstance(days, bool) or not isinstance(days, int) or days < 1:
-            raise InvalidRentalDurationError(int(days) if isinstance(days, int) else 0)
-        base_fee = self.daily_rate * days
-        emission_surcharge = self.EMISSION_FEE_PER_DAY * days
+        valid_days = validate_rental_days(days)
+        base_fee = self.daily_rate * valid_days
+        emission_surcharge = self.EMISSION_FEE_PER_DAY * valid_days
         return base_fee + emission_surcharge
 
     def get_energy_efficiency(self) -> str:
@@ -262,10 +243,10 @@ class ElectricVehicle(Vehicle):
         )
 
     def calculate_rental_fee(self, days: int) -> float:
-        """Menghitung biaya sewa kendaraan listrik dengan diskon ramah lingkungan 10%."""
-        if isinstance(days, bool) or not isinstance(days, int) or days < 1:
-            raise InvalidRentalDurationError(int(days) if isinstance(days, int) else 0)
-        base_fee = self.daily_rate * days
+        """Menghitung biaya sewa kendaraan listrik 
+        dengan diskon ramah lingkungan 10%."""
+        valid_days = validate_rental_days(days)
+        base_fee = self.daily_rate * valid_days
         discount = base_fee * self.ECO_DISCOUNT_RATE
         return base_fee - discount
 
@@ -313,8 +294,6 @@ class ElectricVehicle(Vehicle):
 class Customer:
     """Representasi pelanggan penyewa kendaraan (entitas independen)."""
 
-    PHONE_PATTERN: str = r"^\+?\d{9,15}$"
-
     def __init__(
         self,
         customer_id: str,
@@ -322,21 +301,14 @@ class Customer:
         phone: str,
         deposit_balance: float = 0.0,
     ) -> None:
-        self.customer_id: str = _validate_non_empty_text(
+        self.customer_id: str = validate_non_empty_text(
             customer_id, "customer_id"
         ).upper()
-        self.name: str = _validate_non_empty_text(name, "name")
-
-        cleaned_phone = re.sub(r"[\s-]+", "", _validate_non_empty_text(phone, "phone"))
-        if not re.match(self.PHONE_PATTERN, cleaned_phone):
-            raise DataValidationError(
-                "phone",
-                f"Nomor telepon '{phone}' tidak valid (gunakan 9-15 digit angka).",
-            )
-        self.phone: str = cleaned_phone
+        self.name: str = validate_non_empty_text(name, "name")
+        self.phone: str = validate_phone_number(phone)
 
         self.__deposit_balance: float = 0.0
-        self.deposit_balance = deposit_balance  # Lewat setter agar tervalidasi
+        self.deposit_balance = deposit_balance
 
     @property
     def deposit_balance(self) -> float:
@@ -346,23 +318,13 @@ class Customer:
     @deposit_balance.setter
     def deposit_balance(self, amount: float) -> None:
         """Setter tervalidasi untuk saldo deposit; menolak non-finite atau negatif."""
-        if (
-            isinstance(amount, bool)
-            or not isinstance(amount, (int, float))
-            or not math.isfinite(amount)
-        ):
-            raise DataValidationError(
-                "deposit_balance", "Saldo deposit harus berupa angka valid (finite)."
-            )
-        if amount < 0:
-            raise DataValidationError(
-                "deposit_balance", "Saldo deposit tidak boleh bernilai negatif."
-            )
-        self.__deposit_balance = float(amount)
+        self.__deposit_balance = validate_finite_number(
+            amount, "deposit_balance", min_value=0.0
+        )
 
     def add_deposit(self, amount: float) -> None:
         """Menambahkan saldo deposit pelanggan dengan validasi nominal positif."""
-        validated_amount = _validate_positive_number(amount, "deposit_amount")
+        validated_amount = validate_positive_number(amount, "deposit_amount")
         self.__deposit_balance += validated_amount
 
     def to_dict(self) -> dict[str, Any]:
@@ -394,8 +356,6 @@ class Customer:
 class Driver:
     """Representasi sopir armada (entitas independen)."""
 
-    LICENSE_PATTERN: str = r"^[A-Z0-9-]{6,20}$"
-
     def __init__(
         self,
         driver_id: str,
@@ -403,18 +363,9 @@ class Driver:
         license_number: str,
         is_available: bool = True,
     ) -> None:
-        self.driver_id: str = _validate_non_empty_text(driver_id, "driver_id").upper()
-        self.name: str = _validate_non_empty_text(name, "name")
-
-        cleaned_license = _validate_non_empty_text(
-            license_number, "license_number"
-        ).upper()
-        if not re.match(self.LICENSE_PATTERN, cleaned_license):
-            raise DataValidationError(
-                "license_number",
-                f"Nomor SIM '{license_number}' tidak valid (6-20 karakter alfanumerik).",
-            )
-        self.license_number: str = cleaned_license
+        self.driver_id: str = validate_non_empty_text(driver_id, "driver_id").upper()
+        self.name: str = validate_non_empty_text(name, "name")
+        self.license_number: str = validate_driver_license(license_number)
         self.is_available: bool = bool(is_available)
 
     def toggle_availability(self) -> None:
@@ -449,9 +400,9 @@ class Driver:
 
 
 class RentalBooking:
-    """Representasi transaksi pemesanan yang mengagregasikan Customer, Driver, dan Vehicle."""
+    """Transaksi penyewaan yang mengagregasikan Customer, Driver, dan Vehicle."""
 
-    MAX_RENTAL_DAYS: int = 30
+    MAX_RENTAL_DAYS: int = MAX_RENTAL_DAYS
 
     def __init__(
         self,
@@ -462,24 +413,13 @@ class RentalBooking:
         days: int,
         is_active: bool = True,
     ) -> None:
-        self.booking_id: str = _validate_non_empty_text(
+        self.booking_id: str = validate_non_empty_text(
             booking_id, "booking_id"
         ).upper()
-
-        if (
-            isinstance(days, bool)
-            or not isinstance(days, int)
-            or not (1 <= days <= self.MAX_RENTAL_DAYS)
-        ):
-            raise InvalidRentalDurationError(
-                int(days) if isinstance(days, int) and not isinstance(days, bool) else 0,
-                self.MAX_RENTAL_DAYS,
-            )
-
+        self.days: int = validate_rental_days(days, self.MAX_RENTAL_DAYS)
         self.customer: Customer = customer
         self.driver: Driver = driver
         self.vehicle: Vehicle = vehicle
-        self.days: int = days
         self.is_active: bool = bool(is_active)
         self.total_fee: float = self.calculate_total()
 
@@ -507,15 +447,12 @@ class RentalBooking:
         drivers_map: dict[str, Driver],
         vehicles_map: dict[str, Vehicle],
     ) -> RentalBooking:
-        """Deserialisasi dictionary JSON menjadi objek RentalBooking dengan referensi utuh."""
-        customer = customers_map[data["customer_id"]]
-        driver = drivers_map[data["driver_id"]]
-        vehicle = vehicles_map[data["vehicle_id"]]
+        """Memulihkan objek RentalBooking dari JSON beserta referensi utuhnya."""
         return cls(
             booking_id=data["booking_id"],
-            customer=customer,
-            driver=driver,
-            vehicle=vehicle,
+            customer=customers_map[data["customer_id"]],
+            driver=drivers_map[data["driver_id"]],
+            vehicle=vehicles_map[data["vehicle_id"]],
             days=int(data["days"]),
             is_active=bool(data.get("is_active", True)),
         )
