@@ -10,6 +10,7 @@ from models.domain import (
     FuelVehicle,
     RentalBooking,
 )
+from models.services import FleetRentalService
 
 __all__ = [
     "Vehicle",
@@ -20,4 +21,5 @@ __all__ = [
     "Customer",
     "Driver",
     "RentalBooking",
+    "FleetRentalService",
 ]
