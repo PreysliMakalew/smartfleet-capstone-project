@@ -1,14 +1,17 @@
 """Modul kelas induk abstrak (Base Class) untuk sistem SmartFleet."""
 
 from abc import ABC, abstractmethod
+import math
 import re
 from typing import Any
 
-from exceptions.custom_exceptions import InvalidLicensePlateError
+from exceptions.custom_exceptions import DataValidationError, InvalidLicensePlateError
 
 
 class Vehicle(ABC):
     """Kelas induk abstrak yang mendefinisikan kontrak untuk semua kendaraan."""
+
+    MAX_DAILY_RATE: float = 100_000_000.0
 
     def __init__(
         self,
@@ -20,17 +23,36 @@ class Vehicle(ABC):
         mileage: float = 0.0,
         is_available: bool = True,
     ) -> None:
+        if not isinstance(vehicle_id, str) or not vehicle_id.strip():
+            raise DataValidationError("vehicle_id", "ID kendaraan tidak boleh kosong.")
+        if not isinstance(brand, str) or not brand.strip():
+            raise DataValidationError("brand", "Merek kendaraan tidak boleh kosong.")
+        if not isinstance(model, str) or not model.strip():
+            raise DataValidationError("model", "Model kendaraan tidak boleh kosong.")
+
         if not self.validate_license_plate(license_plate):
             raise InvalidLicensePlateError(license_plate)
 
-        self.vehicle_id: str = vehicle_id
-        self.brand: str = brand
-        self.model: str = model
+        if (
+            isinstance(daily_rate, bool)
+            or not isinstance(daily_rate, (int, float))
+            or not math.isfinite(daily_rate)
+            or daily_rate <= 0
+            or daily_rate > self.MAX_DAILY_RATE
+        ):
+            raise DataValidationError(
+                "daily_rate",
+                f"Tarif harian harus di antara Rp1 hingga Rp{self.MAX_DAILY_RATE:,.0f}.",
+            )
+
+        self.vehicle_id: str = vehicle_id.strip().upper()
+        self.brand: str = brand.strip()
+        self.model: str = model.strip()
         self.license_plate: str = license_plate.strip().upper()
-        self.daily_rate: float = daily_rate
+        self.daily_rate: float = float(daily_rate)
         self.__mileage: float = 0.0
         self.mileage = mileage  # Lewat setter agar langsung tervalidasi
-        self.is_available: bool = is_available
+        self.is_available: bool = bool(is_available)
 
     @staticmethod
     def validate_license_plate(license_plate: str) -> bool:
@@ -47,30 +69,35 @@ class Vehicle(ABC):
 
     @mileage.setter
     def mileage(self, value: float) -> None:
-        """Setter tervalidasi untuk jarak tempuh; menolak nilai negatif atau mundur."""
+        """Setter tervalidasi untuk jarak tempuh; menolak non-finite, negatif, atau mundur."""
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise DataValidationError(
+                "mileage", "Jarak tempuh harus berupa angka valid (finite)."
+            )
         if value < 0:
-            raise ValueError("Jarak tempuh (mileage) tidak boleh bernilai negatif.")
+            raise DataValidationError(
+                "mileage", "Jarak tempuh (mileage) tidak boleh bernilai negatif."
+            )
         if value < self.__mileage:
-            raise ValueError(
+            raise DataValidationError(
+                "mileage",
                 f"Jarak tempuh baru ({value:,.1f} km) tidak boleh lebih kecil "
-                f"dari jarak tempuh saat ini ({self.__mileage:,.1f} km)."
+                f"dari jarak tempuh saat ini ({self.__mileage:,.1f} km).",
             )
         self.__mileage = float(value)
 
     @abstractmethod
     def calculate_rental_fee(self, days: int) -> float:
-        """Menghitung total biaya sewa kendaraan berdasarkan durasi hari.
-
-        Wajib di-override oleh setiap kelas anak konkret.
-        """
+        """Menghitung total biaya sewa kendaraan berdasarkan durasi hari."""
         pass
 
     @abstractmethod
     def get_energy_efficiency(self) -> str:
-        """Mengembalikan informasi efisiensi energi kendaraan.
-
-        Wajib di-override oleh setiap kelas anak konkret.
-        """
+        """Mengembalikan informasi efisiensi energi kendaraan."""
         pass
 
     @abstractmethod

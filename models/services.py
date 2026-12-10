@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+import math
 
 from exceptions import (
+    DataValidationError,
     DriverUnavailableError,
     EntityNotFoundError,
     InsufficientDepositError,
@@ -21,6 +23,7 @@ class FleetRentalService:
     """Kelas pemroses utama yang mengatur transaksi dan status antarobjek SmartFleet."""
 
     MAX_RENTAL_DAYS: int = 30
+    MAX_TRIP_DISTANCE_KM: float = 20_000.0
 
     def __init__(self, storage: StorageManager | None = None) -> None:
         self.storage: StorageManager = storage or StorageManager()
@@ -89,10 +92,15 @@ class FleetRentalService:
     # --- Metode Registrasi & Pengelolaan Master Data ---
 
     def register_vehicle(self, vehicle: Vehicle) -> Vehicle:
-        """Mendaftarkan unit kendaraan baru ke dalam armada."""
+        """Mendaftarkan unit kendaraan baru ke dalam armada dengan pengecekan duplikasi."""
         if any(v.vehicle_id == vehicle.vehicle_id for v in self.vehicles):
             raise SmartFleetError(
                 f"Kendaraan dengan ID '{vehicle.vehicle_id}' sudah terdaftar."
+            )
+        if any(v.license_plate == vehicle.license_plate for v in self.vehicles):
+            raise DataValidationError(
+                "license_plate",
+                f"Plat nomor '{vehicle.license_plate}' sudah terdaftar pada unit lain.",
             )
         self.vehicles.append(vehicle)
         self.save_state()
@@ -109,10 +117,15 @@ class FleetRentalService:
         return customer
 
     def register_driver(self, driver: Driver) -> Driver:
-        """Mendaftarkan sopir baru ke dalam sistem."""
+        """Mendaftarkan sopir baru ke dalam sistem dengan pengecekan keunikan SIM."""
         if any(d.driver_id == driver.driver_id for d in self.drivers):
             raise SmartFleetError(
                 f"Sopir dengan ID '{driver.driver_id}' sudah terdaftar."
+            )
+        if any(d.license_number == driver.license_number for d in self.drivers):
+            raise DataValidationError(
+                "license_number",
+                f"Nomor SIM '{driver.license_number}' sudah terdaftar pada sopir lain.",
             )
         self.drivers.append(driver)
         self.save_state()
@@ -136,13 +149,23 @@ class FleetRentalService:
         days: int,
     ) -> RentalBooking:
         """Memproses penyewaan baru dan memperbarui status pelanggan, sopir, serta kendaraan."""
+        if not isinstance(booking_id, str) or not booking_id.strip():
+            raise DataValidationError("booking_id", "ID transaksi tidak boleh kosong.")
+
         if any(b.booking_id == booking_id for b in self.bookings):
             raise SmartFleetError(
                 f"Transaksi pemesanan dengan ID '{booking_id}' sudah ada."
             )
 
-        if not (1 <= days <= self.MAX_RENTAL_DAYS):
-            raise InvalidRentalDurationError(days, self.MAX_RENTAL_DAYS)
+        if (
+            isinstance(days, bool)
+            or not isinstance(days, int)
+            or not (1 <= days <= self.MAX_RENTAL_DAYS)
+        ):
+            raise InvalidRentalDurationError(
+                int(days) if isinstance(days, int) and not isinstance(days, bool) else 0,
+                self.MAX_RENTAL_DAYS,
+            )
 
         customer = self.get_customer(customer_id)
         driver = self.get_driver(driver_id)
@@ -162,7 +185,6 @@ class FleetRentalService:
                 current_balance=customer.deposit_balance,
             )
 
-        # Manipulasi status antarobjek secara terkoordinasi
         customer.deposit_balance -= total_fee
         vehicle.is_available = False
         driver.is_available = False
@@ -190,12 +212,19 @@ class FleetRentalService:
                 f"Transaksi [{booking_id}] sudah berstatus selesai sebelumnya."
             )
 
-        if trip_distance_km < 0:
-            raise SmartFleetError(
-                "Jarak tempuh perjalanan pulang tidak boleh bernilai negatif."
+        if (
+            isinstance(trip_distance_km, bool)
+            or not isinstance(trip_distance_km, (int, float))
+            or not math.isfinite(trip_distance_km)
+            or trip_distance_km <= 0
+            or trip_distance_km > self.MAX_TRIP_DISTANCE_KM
+        ):
+            raise DataValidationError(
+                "trip_distance_km",
+                f"Jarak tempuh perjalanan harus di antara 0.1 hingga "
+                f"{self.MAX_TRIP_DISTANCE_KM:,.0f} km.",
             )
 
-        # Pembaruan status kendaraan, sopir, dan transaksi
         booking.vehicle.mileage += trip_distance_km
         booking.vehicle.is_available = True
         booking.driver.is_available = True

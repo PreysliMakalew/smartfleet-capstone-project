@@ -88,3 +88,11 @@ class EntityNotFoundError(SmartFleetError):
         super().__init__(
             f"Data {entity_type} dengan ID '{entity_id}' tidak ditemukan dalam sistem."
         )
+
+class DataValidationError(SmartFleetError):
+    """Dipicu ketika nilai masukan melanggar batas atau format data yang diizinkan."""
+
+    def __init__(self, field_name: str, detail: str) -> None:
+        self.field_name: str = field_name
+        self.detail: str = detail
+        super().__init__(f"Validasi gagal pada '{field_name}': {detail}")

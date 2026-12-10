@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from exceptions.custom_exceptions import SmartFleetError
 from models.base import Vehicle
 from models.domain import (
     Customer,
@@ -57,33 +58,45 @@ class StorageManager:
         if not raw_text:
             return [], [], [], []
 
-        payload: dict[str, Any] = json.loads(raw_text)
+        try:
+            payload: dict[str, Any] = json.loads(raw_text)
+            if not isinstance(payload, dict):
+                raise SmartFleetError("Struktur root berkas JSON harus berupa objek.")
 
-        vehicles: list[Vehicle] = []
-        for item in payload.get("vehicles", []):
-            vehicle_type = item.get("vehicle_type")
-            if vehicle_type == "FuelVehicle":
-                vehicles.append(FuelVehicle.from_dict(item))
-            elif vehicle_type == "ElectricVehicle":
-                vehicles.append(ElectricVehicle.from_dict(item))
-            else:
-                raise ValueError(f"Tipe kendaraan tidak dikenal di JSON: {vehicle_type}")
+            vehicles: list[Vehicle] = []
+            for item in payload.get("vehicles", []):
+                vehicle_type = item.get("vehicle_type")
+                if vehicle_type == "FuelVehicle":
+                    vehicles.append(FuelVehicle.from_dict(item))
+                elif vehicle_type == "ElectricVehicle":
+                    vehicles.append(ElectricVehicle.from_dict(item))
+                else:
+                    raise SmartFleetError(
+                        f"Tipe kendaraan tidak dikenal di JSON: {vehicle_type}"
+                    )
 
-        customers: list[Customer] = [
-            Customer.from_dict(item) for item in payload.get("customers", [])
-        ]
-        drivers: list[Driver] = [
-            Driver.from_dict(item) for item in payload.get("drivers", [])
-        ]
+            customers: list[Customer] = [
+                Customer.from_dict(item) for item in payload.get("customers", [])
+            ]
+            drivers: list[Driver] = [
+                Driver.from_dict(item) for item in payload.get("drivers", [])
+            ]
 
-        # Peta referensi ID untuk memulihkan relasi Aggregation pada RentalBooking
-        vehicles_map = {v.vehicle_id: v for v in vehicles}
-        customers_map = {c.customer_id: c for c in customers}
-        drivers_map = {d.driver_id: d for d in drivers}
+            vehicles_map = {v.vehicle_id: v for v in vehicles}
+            customers_map = {c.customer_id: c for c in customers}
+            drivers_map = {d.driver_id: d for d in drivers}
 
-        bookings: list[RentalBooking] = [
-            RentalBooking.from_dict(item, customers_map, drivers_map, vehicles_map)
-            for item in payload.get("bookings", [])
-        ]
+            bookings: list[RentalBooking] = [
+                RentalBooking.from_dict(item, customers_map, drivers_map, vehicles_map)
+                for item in payload.get("bookings", [])
+            ]
+        except json.JSONDecodeError as err:
+            raise SmartFleetError(
+                f"Berkas penyimpanan JSON rusak pada baris {err.lineno}: {err.msg}"
+            ) from err
+        except KeyError as err:
+            raise SmartFleetError(
+                f"Berkas penyimpanan JSON kehilangan atribut wajib: {err}"
+            ) from err
 
         return vehicles, customers, drivers, bookings

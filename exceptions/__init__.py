@@ -1,6 +1,7 @@
 """Paket exceptions untuk penanganan kesalahan domain SmartFleet."""
 
 from exceptions.custom_exceptions import (
+    DataValidationError,
     DriverUnavailableError,
     EntityNotFoundError,
     InsufficientDepositError,
@@ -12,6 +13,7 @@ from exceptions.custom_exceptions import (
 
 __all__ = [
     "SmartFleetError",
+    "DataValidationError",
     "VehicleUnavailableError",
     "DriverUnavailableError",
     "InsufficientDepositError",
