@@ -1,5 +1,7 @@
 """Modul kelas domain konkret, relasi Composition, dan Aggregation SmartFleet."""
 
+from __future__ import annotations
+
 from models.base import Vehicle
 
 
@@ -80,6 +82,28 @@ class FuelVehicle(Vehicle):
             fuel_efficiency_kml=fuel_efficiency_kml,
         )
 
+    @classmethod
+    def create_luxury_fleet(
+        cls,
+        vehicle_id: str,
+        brand: str,
+        model: str,
+        license_plate: str,
+        mileage: float = 0.0,
+    ) -> FuelVehicle:
+        """Factory method untuk membuat unit armada BBM kelas mewah siap pakai."""
+        return cls(
+            vehicle_id=vehicle_id,
+            brand=brand,
+            model=model,
+            license_plate=license_plate,
+            daily_rate=1_500_000.0,
+            fuel_type="Pertamax Turbo",
+            engine_cc=3000,
+            fuel_efficiency_kml=9.5,
+            mileage=mileage,
+        )
+
     def calculate_rental_fee(self, days: int) -> float:
         """Menghitung biaya sewa kendaraan BBM ditambah biaya perawatan/emisi."""
         base_fee = self.daily_rate * days
@@ -126,6 +150,28 @@ class ElectricVehicle(Vehicle):
             capacity_kwh=battery_capacity_kwh,
             range_km=range_km,
             charging_time_hrs=charging_time_hrs,
+        )
+
+    @classmethod
+    def create_luxury_fleet(
+        cls,
+        vehicle_id: str,
+        brand: str,
+        model: str,
+        license_plate: str,
+        mileage: float = 0.0,
+    ) -> ElectricVehicle:
+        """Factory method untuk membuat unit armada listrik kelas mewah siap pakai."""
+        return cls(
+            vehicle_id=vehicle_id,
+            brand=brand,
+            model=model,
+            license_plate=license_plate,
+            daily_rate=2_000_000.0,
+            battery_capacity_kwh=100.0,
+            range_km=600,
+            charging_time_hrs=4.5,
+            mileage=mileage,
         )
 
     def calculate_rental_fee(self, days: int) -> float:

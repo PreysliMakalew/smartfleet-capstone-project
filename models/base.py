@@ -1,6 +1,7 @@
 """Modul kelas induk abstrak (Base Class) untuk sistem SmartFleet."""
 
 from abc import ABC, abstractmethod
+import re
 
 
 class Vehicle(ABC):
@@ -16,14 +17,28 @@ class Vehicle(ABC):
         mileage: float = 0.0,
         is_available: bool = True,
     ) -> None:
+        if not self.validate_license_plate(license_plate):
+            raise ValueError(
+                f"Format plat nomor tidak valid: '{license_plate}'. "
+                "Gunakan format standar Indonesia (contoh: 'DB 1234 AA')."
+            )
+
         self.vehicle_id: str = vehicle_id
         self.brand: str = brand
         self.model: str = model
-        self.license_plate: str = license_plate
+        self.license_plate: str = license_plate.strip().upper()
         self.daily_rate: float = daily_rate
         self.__mileage: float = 0.0
         self.mileage = mileage  # Lewat setter agar langsung tervalidasi
         self.is_available: bool = is_available
+
+    @staticmethod
+    def validate_license_plate(license_plate: str) -> bool:
+        """Memvalidasi format plat nomor kendaraan Indonesia (contoh: DB 1234 AA)."""
+        if not isinstance(license_plate, str):
+            return False
+        pattern = r"^[A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{1,3}$"
+        return bool(re.match(pattern, license_plate.strip().upper()))
 
     @property
     def mileage(self) -> float:
